@@ -42,13 +42,24 @@ function Fail($msg) { Write-Host "ERROR: $msg" -ForegroundColor Red; exit 1 }
 # default: the repo root, two levels above deploy\scripts
 if (-not $Site) { $Site = Split-Path -Parent (Split-Path -Parent $PSScriptRoot) }
 
-if (-not $Target) { Fail "missing -Target (e.g. root@1.2.3.4) or BLOG_TARGET" }
+if (-not $Target) { Fail "missing -Target (e.g. root@1.2.3.4 or root@2001:db8::1) or BLOG_TARGET" }
 if (-not (Test-Path $Site)) { Fail "site directory not found: $Site" }
+
+# IPv6 目标要带方括号：scp 会把第一个冒号当成 host:path 的分隔符，
+# 所以 root@2001:db8::1 必须写成 root@[2001:db8::1]。这里自动补上。
+$Target = $Target.Trim()
+$isV6 = $false
+if ($Target -match '^(?<user>[^@]+@)?(?<host>.+)$') {
+    $u = $Matches['user']
+    $h = $Matches['host'].Trim('[', ']')
+    if ($h.Contains(':')) { $isV6 = $true; $Target = "$u[$h]" }
+}
 
 # 共用的 ssh 选项：非默认私钥、或者主机指纹还没进 known_hosts 时需要
 #   -Identity   C:\Users\me\.ssh\id_ed25519
 #   -KnownHosts D:\AI_Project\blog\.ssh_known_hosts
 $sshOpts = @("-o", "ConnectTimeout=10")
+if ($isV6) { $sshOpts += @("-6") }   # 目标是 IPv6 地址时强制走 v6 出口
 if ($KnownHosts) { $sshOpts += @("-o", "UserKnownHostsFile=$KnownHosts", "-o", "StrictHostKeyChecking=accept-new") }
 if ($Identity) { $sshOpts += @("-o", "IdentitiesOnly=yes", "-i", $Identity) }
 
