@@ -38,6 +38,9 @@ curl -X POST -H "Authorization: Bearer $XUI_TOKEN" \
 - 密钥：`xray x25519` 生成，私钥只存在面板数据库里，公钥写进客户端链接。shortId 为 8 位十六进制。
 - 客户端链接（含 UUID/公钥，**不入库**）存在本机 `.deploy/reality-link.txt`，可直接粘进 v2rayN「从剪贴板导入」。
 - 实测：本机 Xray 走 `[IPv6]:24443` 握手成功，出口 `66.42.85.193`，两次请求分别 2.1s / 1.3s（首连含 TLS 握手）。
+- **双栈**：同一入站 `listen ::` 同时收 IPv4，已在服务器上用临时 Xray 客户端经公网 `66.42.85.193:24443` 回环验证（出口 IP 正确、204 正常）。IPv4 链接与 IPv6 链接共用同一 UUID/密钥，只换地址：
+  `vless://<uuid>@66.42.85.193:24443?type=tcp&security=reality&...&sid=<sid>&flow=xtls-rprx-vision`
+  两个链接都存在 `.deploy/reality-link.txt`，IPv4 解封后直接导入即可。
 
 ## 遗留
 
