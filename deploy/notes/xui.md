@@ -48,6 +48,13 @@ curl -s -X POST -H "Authorization: Bearer $XUI_TOKEN" \
   `vless://<uuid>@66.42.85.193:24443?type=tcp&security=reality&...&sid=<sid>&flow=xtls-rprx-vision`
   两个链接都存在 `.deploy/reality-link.txt`，IPv4 解封后直接导入即可。
 
+## Shadowrocket（iOS）兼容性
+
+- 2026-12-22 22:39：Shadowrocket 导入同一 VLESS+REALITY 链接，IPv6 + WiFi/蜂窝 + 全局代理/配置都不通；服务器 `ss` 看不到手机连上（只有本机 v2rayN 的 IPv6 连接），journal 无报错（握手被静默回落伪装站点）。
+- 原因：**Xray ≥ 26.7.11 起 REALITY 服务端 `minClientVer` 缺省按 `26.3.27` 校验**，Shadowrocket 上报的客户端版本较旧 → 被拒（3x-ui 官方文档也提示「Min Client Ver 留空 ≠ 不限制」）。
+- 修复：入站 1 的 `streamSettings.realitySettings` 显式加 `"minClientVer": "1.0.0"`（面板里是 Min Client Ver 字段），`POST /panel/api/inbounds/update/1` 热更新，**不用改链接/UUID/公钥**。改后本机 v2rayN 仍正常（google/youtube 204）。
+- 参考：3x-ui issue #5986、Xray-core v26.7.11 提交 `af7eb68`（默认 minClientVer 26.3.27）。
+
 ## 遗留
 
 - IPv4 `66.42.85.193` 仍处于被封状态，日常走 IPv6。
