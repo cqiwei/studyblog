@@ -31,7 +31,15 @@ curl -X POST -H "Authorization: Bearer $XUI_TOKEN" \
 - API 路由是 `/panel/api/inbounds/*`（`/panel/inbound/*` 是前端路由，curl 会 404）。
 - 用 Cookie 登录时必须带页面里的 `<meta name="csrf-token">`，否则 403 `CSRF validation failed`；**Bearer Token 方式不受 CSRF 限制，优先用它**。
 
+## VLESS + Reality 入站
+
+- 入站 `vless-reality-24443`：VLESS + Reality，`flow=xtls-rprx-vision`，`listen ::`（双栈），防火墙已放行 `24443/tcp`。
+- 伪装目标 `dest=www.microsoft.com:443`，`serverNames=["www.microsoft.com"]`，`fingerprint=chrome`（该站从本机测得 HTTP/2 + TLS1.3 正常，适合做 Reality 的落地面）。
+- 密钥：`xray x25519` 生成，私钥只存在面板数据库里，公钥写进客户端链接。shortId 为 8 位十六进制。
+- 客户端链接（含 UUID/公钥，**不入库**）存在本机 `.deploy/reality-link.txt`，可直接粘进 v2rayN「从剪贴板导入」。
+- 实测：本机 Xray 走 `[IPv6]:24443` 握手成功，出口 `66.42.85.193`，两次请求分别 2.1s / 1.3s（首连含 TLS 握手）。
+
 ## 遗留
 
-- Xray 26.x 对 SS 提示 *deprecated, migrate to VLESS Encryption*；考虑到 IPv4 已被墙过一次，后续可加一个 VLESS + Reality 入站做备用。
 - IPv4 `66.42.85.193` 仍处于被封状态，日常走 IPv6。
+- SS 入站与 Reality 入站并存：SS 兼容老客户端，Reality 抗封锁，建议新设备直接用 Reality。
