@@ -39,8 +39,9 @@ curl -s -X POST -H "Authorization: Bearer $XUI_TOKEN" \
 ## VLESS + Reality 入站
 
 - 入站 `vless-reality-24443`：VLESS + Reality，`flow=xtls-rprx-vision`，`listen ::`（双栈），防火墙已放行 `24443/tcp`。
-- 伪装目标 `dest=www.microsoft.com:443`，`serverNames=["www.microsoft.com"]`，`fingerprint=chrome`（该站从本机测得 HTTP/2 + TLS1.3 正常，适合做 Reality 的落地面）。
-- 密钥：`xray x25519` 生成，私钥只存在面板数据库里，公钥写进客户端链接。shortId 为 8 位十六进制。
+- 伪装目标 `dest=www.icloud.com:443`，`serverNames=["www.icloud.com"]`，`fingerprint=chrome`（实测 200 + HTTP/2 + TLS1.3，34ms；微软/英伟达等大站反而更容易被标记）。
+- 密钥：`xray x25519` 生成，私钥只存在面板数据库里，公钥写进客户端链接。shortId 为 8 位十六进制（当前 `de8b4bef`）。
+- **换密钥要连入站一起重建**：`POST /panel/api/inbounds/update/:id` 虽然返回 success，但 `clients[].id`（UUID）不会变——它按 email 合并旧客户端，忽略新 id。改动 UUID 必须 `del/:id` 后重新 `add`，否则客户端握手失败（现象：代理全超时、`generate_204` 返回 `000`）。
 - 客户端链接（含 UUID/公钥，**不入库**）存在本机 `.deploy/reality-link.txt`，可直接粘进 v2rayN「从剪贴板导入」。
 - 实测：本机 Xray 走 `[IPv6]:24443` 握手成功，出口 `66.42.85.193`，两次请求分别 2.1s / 1.3s（首连含 TLS 握手）。
 - **双栈**：同一入站 `listen ::` 同时收 IPv4，已在服务器上用临时 Xray 客户端经公网 `66.42.85.193:24443` 回环验证（出口 IP 正确、204 正常）。IPv4 链接与 IPv6 链接共用同一 UUID/密钥，只换地址：
@@ -50,4 +51,5 @@ curl -s -X POST -H "Authorization: Bearer $XUI_TOKEN" \
 ## 遗留
 
 - IPv4 `66.42.85.193` 仍处于被封状态，日常走 IPv6。
-- **Xray 的两条告警**：`REALITY: Choosing "www.microsoft.com" as the target will increase the likelihood ... blocked`、`Listening on non-443 ports will increase ...`。若要更稳，可把 dest 换成低热度站点（如 `www.amd.com`、`swdist.apple.com`），或让 Xray 直接占 443、把非 Reality 流量 fallback 给 nginx（需改生产站点入口，先评估）。
+- **Xray 的告警**：换 dest 后仍会提示 `REALITY: Choosing "<dest>" as the target will increase the likelihood ... blocked`、`Listening on non-443 ports will increase ...`——这是非 443 端口的固有代价。要彻底消掉，可让 Xray 直接占 443、把非 Reality 流量 fallback 给 nginx（需改生产站点入口，先评估）。
+- 2026-12-22 22:06 轮换：新 UUID + 新 x25519 密钥 + `shortId=de8b4bef` + `dest=www.icloud.com`，入站重建为 id=1；旧链接立即失效。新链接已验证（出口 66.42.85.193，gstatic/cloudflare `204` 均通过，首连约 3s）。
