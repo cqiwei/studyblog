@@ -5,11 +5,11 @@
 ## 现状
 
 - 面板与内核：**3x-ui 3.12.0 + Xray 26.11.9**，systemd 服务 `x-ui`（enabled）。
-- Web 面板：`*:2053`，路径前缀 `/xui-naselz/`，**未对公网放行**（firewalld public 只开 `22022/tcp`、`46242/tcp`、`46242/udp`）。
+- Web 面板：`*:2053`，路径前缀 `/xui-naselz/`，**未对公网放行**（firewalld public 只开 `22022/tcp`、`24443/tcp`）。
 - 订阅服务：`*:2096`（同样未放行）。
 - 数据：`/etc/x-ui/x-ui.db`（SQLite）。
-- 入站：`ss-46242`（shadowsocks / `chacha20-ietf-poly1305` / `listen ::` 双栈 / tcp+udp），参数与原 shadowsocks-rust 完全一致，**老客户端配置无需改动**。
-- 旧 shadowsocks-rust 配置保留在 `/etc/shadowsocks-rust/config.json`，服务已 `disable --now`，需要回退时一条命令即可。
+- 入站：**只剩 `vless-reality-24443`**（见下节）。2026-12-22 起 SS 通道整体下线。
+- shadowsocks-rust 已彻底清除：`ssserver-rust.service`、`/etc/shadowsocks-rust/`、`/usr/local/bin/ss*`、用户 `ssuser` 全部删除；SS 入站也从面板删掉，`46242/tcp+udp` 防火墙放行回滚。
 
 ## 访问面板
 
@@ -24,8 +24,13 @@ ssh -6 -i C:\Users\123\.ssh\id_ed25519 \
 ```bash
 curl -X POST -H "Authorization: Bearer $XUI_TOKEN" \
   http://127.0.0.1:2053/xui-naselz/panel/api/inbounds/add \
-  --data-urlencode 'port=46242' --data-urlencode 'protocol=shadowsocks' \
-  --data-urlencode 'listen=::' --data-urlencode 'settings={"method":"chacha20-ietf-poly1305","password":"...","network":"tcp,udp"}'
+  --data-urlencode 'port=24443' --data-urlencode 'protocol=vless' \
+  --data-urlencode 'listen=::' --data-urlencode 'settings={...}' \
+  --data-urlencode 'streamSettings={...}'
+
+# 删除入站（id 从 list 里取）
+curl -s -X POST -H "Authorization: Bearer $XUI_TOKEN" \
+  http://127.0.0.1:2053/xui-naselz/panel/api/inbounds/del/1
 ```
 
 - API 路由是 `/panel/api/inbounds/*`（`/panel/inbound/*` 是前端路由，curl 会 404）。
@@ -45,4 +50,4 @@ curl -X POST -H "Authorization: Bearer $XUI_TOKEN" \
 ## 遗留
 
 - IPv4 `66.42.85.193` 仍处于被封状态，日常走 IPv6。
-- SS 入站与 Reality 入站并存：SS 兼容老客户端，Reality 抗封锁，建议新设备直接用 Reality。
+- **Xray 的两条告警**：`REALITY: Choosing "www.microsoft.com" as the target will increase the likelihood ... blocked`、`Listening on non-443 ports will increase ...`。若要更稳，可把 dest 换成低热度站点（如 `www.amd.com`、`swdist.apple.com`），或让 Xray 直接占 443、把非 Reality 流量 fallback 给 nginx（需改生产站点入口，先评估）。
