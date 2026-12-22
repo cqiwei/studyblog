@@ -51,9 +51,12 @@ curl -s -X POST -H "Authorization: Bearer $XUI_TOKEN" \
 ## Shadowrocket（iOS）兼容性
 
 - 2026-12-22 22:39：Shadowrocket 导入同一 VLESS+REALITY 链接，IPv6 + WiFi/蜂窝 + 全局代理/配置都不通；服务器 `ss` 看不到手机连上（只有本机 v2rayN 的 IPv6 连接），journal 无报错（握手被静默回落伪装站点）。
-- 原因：**Xray ≥ 26.7.11 起 REALITY 服务端 `minClientVer` 缺省按 `26.3.27` 校验**，Shadowrocket 上报的客户端版本较旧 → 被拒（3x-ui 官方文档也提示「Min Client Ver 留空 ≠ 不限制」）。
-- 修复：入站 1 的 `streamSettings.realitySettings` 显式加 `"minClientVer": "1.0.0"`（面板里是 Min Client Ver 字段），`POST /panel/api/inbounds/update/1` 热更新，**不用改链接/UUID/公钥**。改后本机 v2rayN 仍正常（google/youtube 204）。
-- 参考：3x-ui issue #5986、Xray-core v26.7.11 提交 `af7eb68`（默认 minClientVer 26.3.27）。
+- 先改过 `minClientVer=1.0.0`，但 **26.11.9 上无效**：26.7.11–26.9.7 的内置下限 `26.3.27` 在 26.9.8 已被取消（`minClientVer` 不再是拦路虎）。
+- 真正原因：**Xray ≥ 26.9.8 的 REALITY 要求客户端 ClientHello 带 X25519MLKEM768 key share**；Shadowrocket 2.2.75（2025-12-10 发布）的 TLS 指纹不带该 key share → 服务端静默丢包超时。controlled 测试：Chrome100/120、Safari16 失败，Chrome131 成功（3x-ui #6543 评论）。
+- **临时修复（已执行）**：3x-ui 面板 API `POST /panel/api/server/installXray/v26.7.28` 把内核降到 **Xray 26.7.28**（列表里还有 v26.6.27 可退），`minClientVer=1.0.0` 保留（该版本仍要显式设才会绕过 26.3.27 下限）。降级后本机 v2rayN 仍正常（204，815ms）。
+- 想回到最新内核需先升级 Shadowrocket 到支持 MLKEM 的版本/改 TLS 指纹（2.2.93 仍有人报失败，Chrome131+ 指纹才通过测试）。
+
+参考：3x-ui issue #5986、#6543、Xray-core v26.7.11 提交 `af7eb68`。
 
 ## 遗留
 
