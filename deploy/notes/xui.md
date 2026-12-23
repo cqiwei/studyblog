@@ -58,6 +58,12 @@ curl -s -X POST -H "Authorization: Bearer $XUI_TOKEN" \
 
 参考：3x-ui issue #5986、#6543、Xray-core v26.7.11 提交 `af7eb68`。
 
+## Windows 客户端：系统代理与 Microsoft Store
+
+- v2rayN 系统代理指向 `127.0.0.1:10808` 时，浏览器正常但 Microsoft Store 报「无法连接到 Microsoft Store」——Windows 的 AppContainer 默认禁止 UWP 访问本机回环地址。
+- 修复（管理员）：`CheckNetIsolation.exe LoopbackExempt -a -n=Microsoft.WindowsStore_8wekyb3d8bbwe`，另加 `Microsoft.StorePurchaseApp_8wekyb3d8bbwe`、`Microsoft.Services.Store.Engagement_8wekyb3d8bbwe`；刷新/重开商店即恢复。在 DSH 沙箱里直接跑会返回 exit 5，要用 danger-full-access。
+- 备选方案：改用 TUN 模式（不经过本机回环）。
+
 ## 遗留
 
 - IPv4 `66.42.85.193` 仍处于被封状态，日常走 IPv6。
